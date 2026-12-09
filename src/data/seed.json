@@ -1,0 +1,734 @@
+{
+ "data-setup": [
+  {
+   "type": "product status",
+   "name": "P1",
+   "description": "Product status 1",
+   "status": "Active"
+  },
+  {
+   "type": "product status",
+   "name": "P2",
+   "description": "Product status 2",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "24",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "12",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "6",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "72",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "48",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "10",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "18",
+   "description": "Pack configuration",
+   "status": "Active"
+  },
+  {
+   "type": "configuration",
+   "name": "30",
+   "description": "Pack configuration",
+   "status": "Active"
+  }
+ ],
+ "countries": [
+  {
+   "countryCode": "UAE",
+   "countryName": "United Arab Emirates",
+   "manufCountry": 1,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "TUR",
+   "countryName": "Turkey",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "GER",
+   "countryName": "Germany",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "TUN",
+   "countryName": "Tunisia",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "SVN",
+   "countryName": "Slovenia",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "HUN",
+   "countryName": "Hungary",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "SVK",
+   "countryName": "Slovakia",
+   "manufCountry": 1,
+   "userCountry": 0,
+   "status": "Active"
+  },
+  {
+   "countryCode": "BHR",
+   "countryName": "Bahrain",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "KWT",
+   "countryName": "Kuwait",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "QAT",
+   "countryName": "Qatar",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "OMN",
+   "countryName": "Oman",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "KSA",
+   "countryName": "Saudi Arabia",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  },
+  {
+   "countryCode": "SRB",
+   "countryName": "Serbia",
+   "manufCountry": 0,
+   "userCountry": 1,
+   "status": "Active"
+  }
+ ],
+ "portfolios": [
+  {
+   "portfolioName": "Body Care",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Hair Care",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Hair Color",
+   "icon1": "",
+   "icon2": "",
+   "status": "Inactive"
+  },
+  {
+   "portfolioName": "Styling",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Oral Care",
+   "icon1": "",
+   "icon2": "",
+   "status": "Inactive"
+  },
+  {
+   "portfolioName": "Coloration",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Disinfectant",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Dishwash",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Heavy Detergents",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  },
+  {
+   "portfolioName": "Special Detergents",
+   "icon1": "",
+   "icon2": "",
+   "status": "Active"
+  }
+ ],
+ "brands": [
+  {
+   "brandName": "Palette",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#38a132",
+   "status": "Active"
+  },
+  {
+   "brandName": "Root Retoucher",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#cb007b",
+   "status": "Active"
+  },
+  {
+   "brandName": "Color Specialist",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#45145a",
+   "status": "Active"
+  },
+  {
+   "brandName": "Taft",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#023257",
+   "status": "Active"
+  },
+  {
+   "brandName": "got2b",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#000000",
+   "status": "Active"
+  },
+  {
+   "brandName": "Fa",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#00a8ec",
+   "status": "Active"
+  },
+  {
+   "brandName": "Pert",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#009f3c",
+   "status": "Active"
+  },
+  {
+   "brandName": "Syoss",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#000000",
+   "status": "Active"
+  },
+  {
+   "brandName": "Theramed",
+   "logo": "",
+   "bgH": "",
+   "bgV": "",
+   "colorCode": "#00a8ec",
+   "status": "Active"
+  }
+ ],
+ "categories": [
+  {
+   "categoryName": "Deodorant",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Washing",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Hair Care",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Hair Color",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Hair Styling",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Oral Care",
+   "status": "Inactive"
+  },
+  {
+   "categoryName": "Shampoo",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Disinfectants",
+   "status": "Active"
+  },
+  {
+   "categoryName": "Dishwash",
+   "status": "Active"
+  },
+  {
+   "categoryName": "HDW",
+   "status": "Active"
+  }
+ ],
+ "subcategories": [
+  {
+   "category": "Deodorant",
+   "subCategoryName": "Roll On",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "Deodorant",
+   "subCategoryName": "Sprays",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "Washing",
+   "subCategoryName": "LHS",
+   "status": "Inactive",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "Hair Styling",
+   "subCategoryName": "Gel/Wax/Paste",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "Hair Styling",
+   "subCategoryName": "Gel",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "Shampoo",
+   "subCategoryName": "2in1 RL",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  },
+  {
+   "category": "HDW",
+   "subCategoryName": "All in 1",
+   "status": "Active",
+   "sequenceNo": 1,
+   "isMsl": "No"
+  }
+ ],
+ "users": [
+  {
+   "userCode": "Admin01",
+   "firstName": "Admin hdp-me",
+   "lastName": "",
+   "fullName": "Admin hdp-me",
+   "email": "admin@hdp-me.com",
+   "country": "United Arab Emirates",
+   "role": "Admin Head",
+   "status": "Active"
+  },
+  {
+   "userCode": "Hany",
+   "firstName": "Hany",
+   "lastName": "Salama",
+   "fullName": "Hany Salama",
+   "email": "hany.salama@henkel.com",
+   "country": "Kuwait",
+   "role": "User",
+   "status": "Active"
+  },
+  {
+   "userCode": "Sameh",
+   "firstName": "Sameh",
+   "lastName": "Abdelmeged",
+   "fullName": "Sameh Abdelmeged",
+   "email": "sameh.abdelmeged@henkel.com",
+   "country": "Saudi Arabia",
+   "role": "User",
+   "status": "Active"
+  }
+ ],
+ "brand-category": [
+  {
+   "brand": "Fa",
+   "category": "Deodorant",
+   "label": "Deodorant - Fa",
+   "status": "Active"
+  },
+  {
+   "brand": "Fa",
+   "category": "Washing",
+   "label": "Washing - Fa",
+   "status": "Active"
+  },
+  {
+   "brand": "Pert",
+   "category": "Hair Care",
+   "label": "Hair Care - Pert",
+   "status": "Active"
+  },
+  {
+   "brand": "Syoss",
+   "category": "Hair Care",
+   "label": "Hair Care - Syoss",
+   "status": "Active"
+  },
+  {
+   "brand": "Taft",
+   "category": "Hair Styling",
+   "label": "Hair Styling - Taft",
+   "status": "Active"
+  },
+  {
+   "brand": "got2b",
+   "category": "Hair Styling",
+   "label": "Hair Styling - got2b",
+   "status": "Active"
+  },
+  {
+   "brand": "Theramed",
+   "category": "Oral Care",
+   "label": "Oral Care - Theramed",
+   "status": "Active"
+  },
+  {
+   "brand": "Palette",
+   "category": "Hair Color",
+   "label": "Hair Color - Palette",
+   "status": "Active"
+  }
+ ],
+ "products": [
+  {
+   "name": "Syoss SHP 500ml Keratin",
+   "userCountries": [
+    "United Arab Emirates"
+   ],
+   "brandCategory": "Hair Care - Syoss",
+   "subCategory": "Shampoo",
+   "size": "500ml",
+   "sequenceNumber": 1,
+   "productStatus": "P1",
+   "status": "Active"
+  },
+  {
+   "name": "Fa RO 50ml Aqua MEA",
+   "userCountries": [
+    "United Arab Emirates"
+   ],
+   "brandCategory": "Deodorant - Fa",
+   "subCategory": "Roll On",
+   "size": "50ml",
+   "sequenceNumber": 1,
+   "productStatus": "P1",
+   "status": "Active"
+  },
+  {
+   "name": "Pert SHP 200ml Daily Care",
+   "userCountries": [
+    "United Arab Emirates"
+   ],
+   "brandCategory": "Hair Care - Pert",
+   "subCategory": "Shampoo",
+   "size": "200ml",
+   "sequenceNumber": 1,
+   "productStatus": "P1",
+   "status": "Active"
+  },
+  {
+   "name": "Max hold",
+   "userCountries": [
+    "United Arab Emirates"
+   ],
+   "brandCategory": "Hair Styling - Taft",
+   "subCategory": "Gel",
+   "size": "250ml",
+   "sequenceNumber": 1,
+   "productStatus": "P1",
+   "status": "Active"
+  }
+ ],
+ "stores": [
+  {
+   "storeName": "AL JAZEERA",
+   "country": "Saudi Arabia",
+   "status": "Active"
+  },
+  {
+   "storeName": "BIN DAWOOD",
+   "country": "Saudi Arabia",
+   "status": "Active"
+  },
+  {
+   "storeName": "WEST ZONE",
+   "country": "United Arab Emirates",
+   "status": "Active"
+  },
+  {
+   "storeName": "DISCOUNTERS",
+   "country": "United Arab Emirates",
+   "status": "Active"
+  },
+  {
+   "storeName": "SAFARI HYPERMARKET L.L.C",
+   "country": "United Arab Emirates",
+   "status": "Active"
+  },
+  {
+   "storeName": "SAFEER",
+   "country": "United Arab Emirates",
+   "status": "Active"
+  }
+ ],
+ "notifications": [
+  {
+   "title": "Launching HDP",
+   "content": "<ul><li>Brand KV / Positioning / Features &amp; Benefits</li><li>Product Must Stock List</li><li>Product Search with Barcode</li></ul>",
+   "color": "Green",
+   "dateFrom": "2021-08-15",
+   "dateTo": "2021-12-31",
+   "status": "Active"
+  },
+  {
+   "title": "Updating HDP",
+   "content": "HCB GCC Portfolio Updation",
+   "color": "Red",
+   "dateFrom": "2023-09-04",
+   "dateTo": "2023-09-15",
+   "status": "Active"
+  }
+ ],
+ "support-forms": [
+  {
+   "name": "Valliyappan",
+   "description": "please help me with my product",
+   "location": "Oman",
+   "email": "valliyappan@example.com",
+   "mobile": "9150047518"
+  },
+  {
+   "name": "Roshan Giri",
+   "description": "need open the app, need user name and password",
+   "location": "Qatar",
+   "email": "roshan.giri@example.com",
+   "mobile": "55649924"
+  }
+ ],
+ "messages": [
+  {
+   "title": "Fa Deodorant",
+   "brandCategory": "Deodorant - Fa",
+   "startDate": "2021-08-15",
+   "endDate": "2021-12-31",
+   "status": "Active"
+  },
+  {
+   "title": "Pert - Key Message",
+   "brandCategory": "Hair Care - Pert",
+   "startDate": "2021-08-15",
+   "endDate": "2021-12-31",
+   "status": "Active"
+  }
+ ],
+ "planograms": [
+  {
+   "brandCategory": "Deodorant - Fa",
+   "planogramType": "Standard",
+   "country": "United Arab Emirates",
+   "sequenceNumber": 1,
+   "status": "Active"
+  },
+  {
+   "brandCategory": "Hair Styling - Taft",
+   "planogramType": "Standard",
+   "country": "Saudi Arabia",
+   "sequenceNumber": 1,
+   "status": "Active"
+  }
+ ],
+ "analytics": {
+  "usage": [
+   {
+    "page": "Notification",
+    "minutes": 322900
+   },
+   {
+    "page": "Portfolio",
+    "minutes": 118000
+   },
+   {
+    "page": "Category/Portfolio",
+    "minutes": 2000
+   },
+   {
+    "page": "Search",
+    "minutes": 18000
+   },
+   {
+    "page": "Key Message",
+    "minutes": 1500
+   },
+   {
+    "page": "Brand KV",
+    "minutes": 31000
+   },
+   {
+    "page": "Brand Positioning",
+    "minutes": 5000
+   },
+   {
+    "page": "Feature & Benefits",
+    "minutes": 74000
+   },
+   {
+    "page": "Product Detail",
+    "minutes": 55000
+   },
+   {
+    "page": "MSL",
+    "minutes": 3000
+   },
+   {
+    "page": "Planogram",
+    "minutes": 145000
+   },
+   {
+    "page": "Profile",
+    "minutes": 38000
+   }
+  ],
+  "byCountry": [
+   {
+    "country": "UAE",
+    "users": 230
+   },
+   {
+    "country": "BHR",
+    "users": 12
+   },
+   {
+    "country": "KWT",
+    "users": 14
+   },
+   {
+    "country": "QAT",
+    "users": 16
+   },
+   {
+    "country": "OMN",
+    "users": 10
+   },
+   {
+    "country": "KSA",
+    "users": 250
+   },
+   {
+    "country": "SRB",
+    "users": 1
+   }
+  ],
+  "appUsers": [
+   {
+    "month": "Sep",
+    "users": 37
+   },
+   {
+    "month": "Oct",
+    "users": 35
+   },
+   {
+    "month": "Nov",
+    "users": 15
+   },
+   {
+    "month": "Dec",
+    "users": 4
+   }
+  ],
+  "registered": [
+   {
+    "month": "Sep",
+    "users": 5
+   },
+   {
+    "month": "Oct",
+    "users": 10
+   },
+   {
+    "month": "Nov",
+    "users": 1
+   },
+   {
+    "month": "Dec",
+    "users": 0
+   }
+  ]
+ }
+}

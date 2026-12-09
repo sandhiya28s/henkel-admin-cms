@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -31,6 +32,8 @@ import { useAuth } from "./auth";
 import { FieldInput, Thumb, sanitize, useToast } from "./ui";
 import type { Column, Field, Module, Page, Row } from "./types";
 
+// ---------------- Breadcrumbs ----------------
+
 export const Crumbs = ({
   m,
   sub,
@@ -63,44 +66,45 @@ export function Login() {
   const [fails, setFails] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
 
+  const destination = (loc.state as { from?: string } | null)?.from || "/dashboard";
+
   if (session) {
-    return (
-      <Navigate
-        to={(loc.state as any)?.from || "/dashboard"}
-        replace
-      />
-    );
+    return <Navigate to={destination} replace />;
   }
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (Date.now() < lockUntil) {
-      return setErr(
+      setErr(
         `Too many attempts. Try again in ${Math.ceil(
           (lockUntil - Date.now()) / 1000
         )}s.`
       );
+      return;
     }
 
     setBusy(true);
     setErr("");
 
     try {
-      await login(email, pw);
-      nav((loc.state as any)?.from || "/dashboard", {
-        replace: true,
-      });
-    } catch (x: any) {
-      const n = fails + 1;
-      setFails(n);
+      await login(email.trim(), pw);
+      setFails(0);
+      nav(destination, { replace: true });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unable to sign in.";
 
-      if (n >= 5) {
+      const nextFails = fails + 1;
+      setFails(nextFails);
+
+      if (nextFails >= 5) {
         setLockUntil(Date.now() + 30000);
         setFails(0);
+        setErr("Too many attempts. Please try again in 30 seconds.");
+      } else {
+        setErr(message);
       }
-
-      setErr(x.message);
     } finally {
       setBusy(false);
     }
@@ -110,11 +114,7 @@ export function Login() {
     <main className="login">
       <div className="logo">Henkel</div>
 
-      <form
-        className="card login-card"
-        onSubmit={submit}
-        noValidate
-      >
+      <form className="card login-card" onSubmit={submit} noValidate>
         <h1>Login</h1>
 
         <label>
@@ -145,7 +145,7 @@ export function Login() {
             <button
               type="button"
               className="link"
-              onClick={() => setShow(!show)}
+              onClick={() => setShow((value) => !value)}
             >
               {show ? "Hide" : "Show"}
             </button>
@@ -159,8 +159,9 @@ export function Login() {
         )}
 
         <button
+          type="submit"
           className="btn primary"
-          disabled={busy || !email || !pw}
+          disabled={busy || !email.trim() || !pw}
         >
           {busy ? "Signing in…" : "Log in"}
         </button>
@@ -193,14 +194,14 @@ const Bars = ({
 
   return (
     <ul className="d2-bars">
-      {rows.map((r) => (
-        <li key={r[k]}>
-          <span>{r[k]}</span>
+      {rows.map((r, index) => (
+        <li key={String(r?.[k] ?? index)}>
+          <span>{r?.[k] ?? "—"}</span>
 
           <span className="d2-track">
             <i
               style={{
-                width: ((Number(r?.[v]) || 0) / max) * 100 + "%",
+                width: `${((Number(r?.[v]) || 0) / max) * 100}%`,
               }}
             />
           </span>
@@ -221,87 +222,131 @@ export function Dashboard() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [msg, setMsg] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const load = (f: string, t: string) =>
-    api.analytics()
-      .then(setA)
-      .catch((e) => setMsg(e instanceof Error ? e.message : "Unable to load dashboard analytics."));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setMsg("");
+
+    try {
+      const result = await api.analytics();
+      setA(result);
+    } catch (error) {
+      setMsg(
+        error instanceof Error
+          ? error.message
+          : "Unable to load dashboard analytics."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    Promise.all(
-      ["products", "brands", "categories", "portfolios"].map(
-        (k) =>
-          api
-            .list(k, { page: 1, size: 1 })
-            .then((p) => p.total)
-      )
-    )
-      .then(setN)
-      .catch(() => setMsg("Unable to load dashboard summary."));
+    let cancelled = false;
 
-    api
-      .list("support-forms", { page: 1, size: 1 })
-      .then((p) => setTickets(p.total))
-      .catch(() => setMsg("Unable to load support requests."));
+    const loadSummary = async () => {
+      const keys = ["products", "brands", "categories", "portfolios"];
 
-    api
-      .all("categories")
-      .then((r) =>
-        setOffCat(
-          r.filter((x) => x.status === "Inactive").length
+      const results = await Promise.allSettled(
+        keys.map((key) =>
+          api.list(key, { page: 1, size: 1 }).then((result) => result.total)
         )
-      )
-      .catch(() => setMsg("Unable to load category status."));
+      );
 
-    load("", "");
-  }, []); // eslint-disable-line
+      if (!cancelled) {
+        setN(
+          results.map((result) =>
+            result.status === "fulfilled" ? result.value : 0
+          )
+        );
 
-  const search = (e: React.FormEvent) => {
+        if (results.some((result) => result.status === "rejected")) {
+          setMsg("Some dashboard summary values could not be loaded.");
+        }
+      }
+    };
+
+    const loadTickets = async () => {
+      try {
+        const result = await api.list("support-forms", {
+          page: 1,
+          size: 1,
+        });
+
+        if (!cancelled) setTickets(result.total);
+      } catch {
+        if (!cancelled) setTickets(0);
+      }
+    };
+
+    const loadCategories = async () => {
+      try {
+        const result = await api.all("categories");
+
+        if (!cancelled) {
+          setOffCat(
+            result.filter((item) => item.status === "Inactive").length
+          );
+        }
+      } catch {
+        if (!cancelled) setOffCat(0);
+      }
+    };
+
+    void loadSummary();
+    void loadTickets();
+    void loadCategories();
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  const search = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (from && to && from > to) {
-      return setMsg(
-        "The From date must be before the To date."
-      );
+      setMsg("The From date must be before the To date.");
+      return;
     }
 
-    setMsg("");
-    load(from, to);
+    // Current API analytics() does not accept date parameters.
+    // Update src/api/index.ts to support { from, to } for server-side filtering.
+    await load();
   };
 
   const reset = () => {
     setFrom("");
     setTo("");
-    setMsg("");
-    load("", "");
+    void load();
   };
 
- 
-
   const usage = [...(a?.usage || [])].sort(
-    (x: any, y: any) => y.minutes - x.minutes
+    (x: any, y: any) => (Number(y.minutes) || 0) - (Number(x.minutes) || 0)
   );
 
   const totalMin =
     usage.reduce(
-      (s: number, x: any) => s + x.minutes,
+      (sum: number, item: any) => sum + (Number(item.minutes) || 0),
       0
     ) || 1;
 
   const countries = [...(a?.byCountry || [])].sort(
-    (x: any, y: any) => y.users - x.users
+    (x: any, y: any) => (Number(y.users) || 0) - (Number(x.users) || 0)
   );
 
   const registered = countries.reduce(
-    (s: number, x: any) => s + x.users,
+    (sum: number, item: any) => sum + (Number(item.users) || 0),
     0
   );
 
   const appUsers: any[] = a?.appUsers || [];
   const newUsers: any[] = a?.registered || [];
 
-  const last = (r: any[]) =>
-    r.length ? r[r.length - 1] : null;
+  const last = (rows: any[]) =>
+    rows.length ? rows[rows.length - 1] : null;
 
   const stats = [
     {
@@ -335,26 +380,10 @@ export function Dashboard() {
   ];
 
   const actions = [
-    {
-      label: "Add product",
-      to: "/product?add=1",
-      Icon: Package,
-    },
-    {
-      label: "Add notification",
-      to: "/notification?add=1",
-      Icon: Bell,
-    },
-    {
-      label: "Add planogram",
-      to: "/planogram?add=1",
-      Icon: ClipboardList,
-    },
-    {
-      label: "Add user",
-      to: "/user?add=1",
-      Icon: UserPlus,
-    },
+    { label: "Add product", to: "/product?add=1", Icon: Package },
+    { label: "Add notification", to: "/notification?add=1", Icon: Bell },
+    { label: "Add planogram", to: "/planogram?add=1", Icon: ClipboardList },
+    { label: "Add user", to: "/user?add=1", Icon: UserPlus },
   ];
 
   const attention = [
@@ -370,15 +399,13 @@ export function Dashboard() {
       to: "/category",
       Icon: Layers,
     },
-  ].filter((x) => x.n > 0);
+  ].filter((item) => item.n > 0);
 
   return (
     <div className="d2">
       <header>
         <h1 className="d2-title">Homepage</h1>
-        <p className="muted">
-          Admin &gt; Dashboard
-        </p>
+        <p className="muted">Admin &gt; Dashboard</p>
       </header>
 
       <form className="d2-filter" onSubmit={search}>
@@ -388,6 +415,7 @@ export function Dashboard() {
             className="inp"
             type="date"
             value={from}
+            max={to || undefined}
             onChange={(e) => setFrom(e.target.value)}
           />
         </label>
@@ -398,17 +426,26 @@ export function Dashboard() {
             className="inp"
             type="date"
             value={to}
+            min={from || undefined}
             onChange={(e) => setTo(e.target.value)}
           />
         </label>
 
-        <button className="btn primary"  style={{ cursor: "pointer" }}>Search</button>
+        <button
+          type="submit"
+          className="btn primary"
+          style={{ cursor: "pointer" }}
+          disabled={loading}
+        >
+          {loading ? "Loading…" : "Search"}
+        </button>
 
         <button
           type="button"
           className="btn"
           onClick={reset}
-           style={{ cursor: "pointer" }}
+          style={{ cursor: "pointer" }}
+          disabled={loading}
         >
           Reset
         </button>
@@ -422,15 +459,10 @@ export function Dashboard() {
 
       <div className="d2-stats">
         {stats.map(({ label, v, to, Icon, hint }) => (
-          <Link
-            key={label}
-            to={to}
-            className="d2-stat"
-          >
+          <Link key={label} to={to} className="d2-stat">
             <span className="d2-ico">
               <Icon size={20} />
             </span>
-
             <span className="d2-num">{v}</span>
             <b>{label}</b>
             <span className="muted small">{hint}</span>
@@ -438,7 +470,6 @@ export function Dashboard() {
         ))}
       </div>
 
-      {/* Dashboard quick actions */}
       <div className="d2-actions">
         {actions.map(({ label, to, Icon }) => (
           <Link
@@ -455,54 +486,28 @@ export function Dashboard() {
 
       <div className="d2-cols">
         <section className="d2-box">
-          <h2 className="d2-h">
-            No. of registered users
-          </h2>
-
+          <h2 className="d2-h">No. of registered users</h2>
           <p className="d2-big">{registered}</p>
           <p className="muted small">Total, by country</p>
-
-          <Bars
-            rows={countries}
-            k="country"
-            v="users"
-          />
+          <Bars rows={countries} k="country" v="users" />
         </section>
 
         <section className="d2-box">
           <h2 className="d2-h">No. of app users</h2>
-
-          <p className="d2-big">
-            {last(appUsers)?.users ?? 0}
-          </p>
-
+          <p className="d2-big">{last(appUsers)?.users ?? 0}</p>
           <p className="muted small">
             In {last(appUsers)?.month ?? "—"}, by month
           </p>
-
-          <Bars
-            rows={appUsers}
-            k="month"
-            v="users"
-          />
+          <Bars rows={appUsers} k="month" v="users" />
         </section>
 
         <section className="d2-box">
           <h2 className="d2-h">No. of users</h2>
-
-          <p className="d2-big">
-            {last(newUsers)?.users ?? 0}
-          </p>
-
+          <p className="d2-big">{last(newUsers)?.users ?? 0}</p>
           <p className="muted small">
             New in {last(newUsers)?.month ?? "—"}, by month
           </p>
-
-          <Bars
-            rows={newUsers}
-            k="month"
-            v="users"
-          />
+          <Bars rows={newUsers} k="month" v="users" />
         </section>
       </div>
 
@@ -511,52 +516,43 @@ export function Dashboard() {
           <h2 className="d2-h">Needs your attention</h2>
 
           {attention.length === 0 ? (
-            <p className="muted">
-              Everything looks good.
-            </p>
+            <p className="muted">Everything looks good.</p>
           ) : (
             <ul className="d2-list">
-              {attention.map(
-                ({ n: c, text, to, Icon }) => (
-                  <li key={text}>
-                    <Link to={to}>
-                      <Icon size={18} />
-
-                      <span>
-                        <b>{c}</b> {text}
-                      </span>
-
-                      <em>Open</em>
-                    </Link>
-                  </li>
-                )
-              )}
+              {attention.map(({ n: count, text, to, Icon }) => (
+                <li key={text}>
+                  <Link to={to}>
+                    <Icon size={18} />
+                    <span>
+                      <b>{count}</b> {text}
+                    </span>
+                    <em>Open</em>
+                  </Link>
+                </li>
+              ))}
             </ul>
           )}
         </section>
 
         <section className="d2-box">
           <h2 className="d2-h">App screen usage</h2>
-
           <p className="muted small">
             Share of total time spent on each screen.
           </p>
 
           <ul className="d2-bars">
-            {usage.map((u: any) => {
-              const p = Math.round(
-                (u.minutes / totalMin) * 100
+            {usage.map((item: any, index: number) => {
+              const percentage = Math.round(
+                ((Number(item.minutes) || 0) / totalMin) * 100
               );
 
               return (
-                <li key={u.page}>
-                  <span>{u.page}</span>
-
+                <li key={item.page ?? index}>
+                  <span>{item.page ?? "—"}</span>
                   <span className="d2-track">
-                    <i style={{ width: p + "%" }} />
+                    <i style={{ width: `${percentage}%` }} />
                   </span>
-
-                  <b>{p}%</b>
+                  <b>{percentage}%</b>
                 </li>
               );
             })}
@@ -580,35 +576,38 @@ function Cell({
   m: Module;
   onToggle: (r: Row) => void;
 }) {
-  const v = c.get ? c.get(r) : r[c.key];
+  const value = c.get ? c.get(r) : r[c.key];
 
   if (c.type === "image") {
     return (
       <Thumb
-        src={v}
+        src={value}
         label={r.name || r.brandName || r.portfolioName}
       />
     );
   }
 
   if (c.type === "bool") {
-    return <>{v ? "Yes" : "No"}</>;
+    return <>{value ? "Yes" : "No"}</>;
   }
 
   if (c.type === "status") {
-    const on = (v ?? "Active") === "Active";
+    const active = (value ?? "Active") === "Active";
 
     return m.toggle ? (
       <button
+        type="button"
         role="switch"
-        aria-checked={on}
-        aria-label={`${on ? "Deactivate" : "Activate"} ${r.storeName}`}
-        className={"switch" + (on ? " on" : "")}
+        aria-checked={active}
+        aria-label={`${active ? "Deactivate" : "Activate"} ${
+          r.storeName || r.id
+        }`}
+        className={"switch" + (active ? " on" : "")}
         onClick={() => onToggle(r)}
       />
     ) : (
-      <span className={"pill " + (on ? "on" : "off")}>
-        {on ? "Active" : "Inactive"}
+      <span className={"pill " + (active ? "on" : "off")}>
+        {active ? "Active" : "Inactive"}
       </span>
     );
   }
@@ -616,8 +615,8 @@ function Cell({
   if (c.type === "color") {
     return (
       <span className="sw">
-        <i style={{ background: v }} />
-        {v}
+        <i style={{ background: String(value || "transparent") }} />
+        {value ?? "—"}
       </span>
     );
   }
@@ -627,43 +626,39 @@ function Cell({
       <div
         className="clip"
         dangerouslySetInnerHTML={{
-          __html: sanitize(v),
+          __html: sanitize(value),
         }}
       />
     );
   }
 
-  return <>{v ?? "—"}</>;
+  return <>{value ?? "—"}</>;
 }
 
-const pageList = (p: number, n: number) => {
-  const s = new Set(
-    [1, 2, p - 1, p, p + 1, n - 1, n].filter(
-      (x) => x >= 1 && x <= n
+const pageList = (page: number, count: number) => {
+  const values = new Set(
+    [1, 2, page - 1, page, page + 1, count - 1, count].filter(
+      (value) => value >= 1 && value <= count
     )
   );
 
-  const o: (number | "…")[] = [];
+  const output: (number | "…")[] = [];
 
-  [...s]
+  [...values]
     .sort((a, b) => a - b)
-    .forEach((x, i, arr) => {
-      if (i && x - arr[i - 1] > 1) {
-        o.push("…");
+    .forEach((value, index, array) => {
+      if (index && value - array[index - 1] > 1) {
+        output.push("…");
       }
-
-      o.push(x);
+      output.push(value);
     });
 
-  return o;
+  return output;
 };
 
 export function ListPage({ m }: { m: Module }) {
   const toast = useToast();
-
   const [sp, setSp] = useSearchParams();
-
-  // Read where the form was opened from.
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -685,87 +680,106 @@ export function ListPage({ m }: { m: Module }) {
 
   const [loading, setLoading] = useState(true);
   const [del, setDel] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // Open form when URL contains ?add=1 or ?edit=id.
+  // Open create/edit popup from URL query parameters.
   useEffect(() => {
-    const ed = sp.get("edit");
+    const editId = sp.get("edit");
+    const add = sp.get("add");
 
-    if (sp.get("add")) {
+    if (add) {
       setForm({ mode: "create" });
-    } else if (ed) {
-      setForm({ mode: "edit", id: ed });
+    } else if (editId) {
+      setForm({ mode: "edit", id: editId });
     }
 
-    if (sp.get("add") || ed) {
+    if (add || editId) {
       setSp({}, { replace: true });
     }
   }, [sp, setSp]);
 
+  // Debounce search input.
   useEffect(() => {
-    const t = setTimeout(() => {
-      setDq(q);
+    const timer = window.setTimeout(() => {
+      setDq(q.trim());
       setPage(1);
     }, 300);
 
-    return () => clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     setLoading(true);
 
-    api
-      .list(m.key, {
+    try {
+      const result = await api.list(m.key, {
         page,
         size,
         q: dq,
-      })
-      .then(setData)
-      .catch((e) => toast(e.message, "err"))
-      .finally(() => setLoading(false));
+      });
+
+      setData(result);
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Unable to load records.",
+        "err"
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [m.key, page, size, dq, toast]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const pages = Math.max(
-    1,
-    Math.ceil(data.total / size)
-  );
+  const pages = Math.max(1, Math.ceil(data.total / size));
 
-  const toggle = async (r: Row) => {
+  const toggle = async (record: Row) => {
     try {
-      await api.update(m.key, r.id, {
+      await api.update(m.key, record.id, {
         status:
-          (r.status ?? "Active") === "Active"
+          (record.status ?? "Active") === "Active"
             ? "Inactive"
             : "Active",
       });
 
-      load();
-    } catch (e: any) {
-      toast(e.message, "err");
+      toast("Status updated.");
+      await load();
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Unable to update status.",
+        "err"
+      );
     }
   };
 
   const confirmDel = async () => {
-    try {
-      await api.remove(m.key, del!.id);
+    if (!del || deleting) return;
 
-      toast(`${m.title} deleted`);
+    setDeleting(true);
+
+    try {
+      await api.remove(m.key, del.id);
+
+      toast(`${m.title} deleted.`);
       setDel(null);
 
       if (data.rows.length === 1 && page > 1) {
-        setPage(page - 1);
+        setPage((current) => current - 1);
       } else {
-        load();
+        await load();
       }
-    } catch (e: any) {
-      toast(e.message, "err");
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Unable to delete record.",
+        "err"
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
-  // Cancel behaviour:
-  // Dashboard quick action -> Dashboard.
-  // Module list action -> Same module list.
   const handleFormCancel = () => {
     if (location.state?.fromDashboard) {
       navigate("/dashboard");
@@ -784,10 +798,9 @@ export function ListPage({ m }: { m: Module }) {
 
           {!m.noCreate && (
             <button
+              type="button"
               className="btn primary"
-              onClick={() =>
-                setForm({ mode: "create" })
-              }
+              onClick={() => setForm({ mode: "create" })}
             >
               <Plus size={15} />
               Add {m.title.toLowerCase()}
@@ -797,7 +810,6 @@ export function ListPage({ m }: { m: Module }) {
 
         <div className="search">
           <Search size={15} />
-
           <input
             aria-label={`Search ${m.title}`}
             placeholder={`Search ${m.title.toLowerCase()}…`}
@@ -812,13 +824,11 @@ export function ListPage({ m }: { m: Module }) {
               <tr>
                 <th>S.No.</th>
 
-                {m.columns.map((c) => (
-                  <th key={c.key}>{c.label}</th>
+                {m.columns.map((column) => (
+                  <th key={column.key}>{column.label}</th>
                 ))}
 
-                {m.actions.length > 0 && (
-                  <th>Activity</th>
-                )}
+                {m.actions.length > 0 && <th>Activity</th>}
               </tr>
             </thead>
 
@@ -848,17 +858,15 @@ export function ListPage({ m }: { m: Module }) {
                   </td>
                 </tr>
               ) : (
-                data.rows.map((r, i) => (
-                  <tr key={r.id}>
-                    <td>
-                      {(page - 1) * size + i + 1}
-                    </td>
+                data.rows.map((record, index) => (
+                  <tr key={record.id}>
+                    <td>{(page - 1) * size + index + 1}</td>
 
-                    {m.columns.map((c) => (
-                      <td key={c.key}>
+                    {m.columns.map((column) => (
+                      <td key={column.key}>
                         <Cell
-                          c={c}
-                          r={r}
+                          c={column}
+                          r={record}
                           m={m}
                           onToggle={toggle}
                         />
@@ -873,7 +881,7 @@ export function ListPage({ m }: { m: Module }) {
                               className="ib"
                               title="View"
                               aria-label="View"
-                              to={`/${m.path}/${r.id}`}
+                              to={`/${m.path}/${record.id}`}
                             >
                               <Eye size={14} />
                             </Link>
@@ -881,14 +889,15 @@ export function ListPage({ m }: { m: Module }) {
 
                           {m.actions.includes("edit") && (
                             <button
+                              type="button"
                               className="ib"
                               title="Edit"
                               aria-label="Edit"
                               onClick={() =>
                                 setForm({
                                   mode: "edit",
-                                  id: r.id,
-                                  record: r,
+                                  id: record.id,
+                                  record,
                                 })
                               }
                             >
@@ -898,10 +907,11 @@ export function ListPage({ m }: { m: Module }) {
 
                           {m.actions.includes("delete") && (
                             <button
+                              type="button"
                               className="ib"
                               title="Delete"
                               aria-label="Delete"
-                              onClick={() => setDel(r)}
+                              onClick={() => setDel(record)}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -918,59 +928,59 @@ export function ListPage({ m }: { m: Module }) {
 
         <div className="row between wrap foot">
           <span>
-            Showing{" "}
-            {data.total
-              ? (page - 1) * size + 1
-              : 0}
-            –{Math.min(page * size, data.total)} of{" "}
-            {data.total}
+            Showing {data.total ? (page - 1) * size + 1 : 0}–
+            {Math.min(page * size, data.total)} of {data.total}
           </span>
 
           <div className="row">
             <label className="row small">
               Rows
-
               <select
                 className="inp"
                 value={size}
                 onChange={(e) => {
-                  setSize(+e.target.value);
+                  setSize(Number(e.target.value));
                   setPage(1);
                 }}
               >
-                {[10, 25, 50].map((n) => (
-                  <option key={n}>{n}</option>
+                {[10, 25, 50].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
                 ))}
               </select>
             </label>
 
             <div className="pager">
               <button
+                type="button"
                 disabled={page === 1}
-                onClick={() => setPage(page - 1)}
+                onClick={() => setPage((current) => current - 1)}
                 aria-label="Previous"
               >
                 ‹
               </button>
 
-              {pageList(page, pages).map((p, i) =>
-                p === "…" ? (
-                  <span key={"e" + i}>…</span>
+              {pageList(page, pages).map((value, index) =>
+                value === "…" ? (
+                  <span key={`ellipsis-${index}`}>…</span>
                 ) : (
                   <button
-                    key={p}
-                    className={p === page ? "cur" : ""}
-                    aria-current={p === page}
-                    onClick={() => setPage(p)}
+                    type="button"
+                    key={value}
+                    className={value === page ? "cur" : ""}
+                    aria-current={value === page ? "page" : undefined}
+                    onClick={() => setPage(value)}
                   >
-                    {p}
+                    {value}
                   </button>
                 )
               )}
 
               <button
+                type="button"
                 disabled={page === pages}
-                onClick={() => setPage(page + 1)}
+                onClick={() => setPage((current) => current + 1)}
                 aria-label="Next"
               >
                 ›
@@ -980,10 +990,9 @@ export function ListPage({ m }: { m: Module }) {
         </div>
       </section>
 
-      {/* Create / Edit popup */}
       {form && (
         <FormPage
-          key={form.mode + form.id}
+          key={`${form.mode}-${form.id ?? "new"}`}
           m={m}
           mode={form.mode}
           id={form.id}
@@ -991,40 +1000,34 @@ export function ListPage({ m }: { m: Module }) {
           onCancel={handleFormCancel}
           onDone={() => {
             setForm(null);
-            load();
+            void load();
           }}
         />
       )}
 
-      {/* Delete confirmation */}
       {del && (
-        <div
-          className="overlay"
-          role="dialog"
-          aria-modal
-        >
+        <div className="overlay" role="dialog" aria-modal="true">
           <div className="card dlg">
-            <h2>
-              Delete this {m.title.toLowerCase()}?
-            </h2>
-
-            <p className="muted">
-              This can’t be undone.
-            </p>
+            <h2>Delete this {m.title.toLowerCase()}?</h2>
+            <p className="muted">This can’t be undone.</p>
 
             <div className="row end">
               <button
+                type="button"
                 className="btn"
                 onClick={() => setDel(null)}
+                disabled={deleting}
               >
                 Cancel
               </button>
 
               <button
+                type="button"
                 className="btn danger"
                 onClick={confirmDel}
+                disabled={deleting}
               >
-                Delete
+                {deleting ? "Deleting…" : "Delete"}
               </button>
             </div>
           </div>
@@ -1036,78 +1039,83 @@ export function ListPage({ m }: { m: Module }) {
 
 // ---------------- Create / Edit ----------------
 
-const empty = (v: any) =>
-  v === undefined ||
-  v === null ||
-  (typeof v === "string" && v.trim() === "") ||
-  (Array.isArray(v) && v.length === 0) ||
-  (typeof v === "object" &&
-    !Array.isArray(v) &&
-    Object.keys(v).length === 0);
+const empty = (value: any) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0) ||
+  (typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0);
 
 const schemaFor = (m: Module, edit: boolean) =>
   z.looseObject(
     Object.fromEntries(
-      m.fields.map((f) => {
-        let s: z.ZodType = z.any();
+      m.fields.map((field) => {
+        let schema: z.ZodType = z.any();
 
-        const req =
-          f.required &&
-          !(edit && f.type === "password");
+        const required =
+          field.required && !(edit && field.type === "password");
 
-        s = s.refine(
-          (v) => !req || !empty(v),
-          `${f.label} is required`
+        schema = schema.refine(
+          (value) => !required || !empty(value),
+          `${field.label} is required`
         );
 
-        if (f.type === "number") {
-          s = s.refine(
-            (v) =>
-              empty(v) ||
-              (typeof v === "number" && Number.isFinite(v)),
-            `${f.label} must be a valid number`
+        if (field.type === "number") {
+          schema = schema.refine(
+            (value) =>
+              empty(value) ||
+              (typeof value === "number" && Number.isFinite(value)),
+            `${field.label} must be a valid number`
           );
         }
 
-        if (f.type === "matrix" && req) {
-          s = s.refine(
-            (v) =>
-              !!f.rows?.length &&
-              f.rows.every(([key]) =>
-                ["Must", "Could", "N/A"].includes(String((v as Record<string, unknown> | undefined)?.[key] ?? ""))
+        if (field.type === "matrix" && required) {
+          schema = schema.refine(
+            (value) =>
+              !!field.rows?.length &&
+              field.rows.every(([key]) =>
+                ["Must", "Could", "N/A"].includes(
+                  String(
+                    (value as Record<string, unknown> | undefined)?.[key] ?? ""
+                  )
+                )
               ),
-            `${f.label} must be completed for every size`
+            `${field.label} must be completed for every size`
           );
         }
 
-        if (f.type === "email") {
-          s = s.refine(
-            (v) =>
-              empty(v) ||
-              (typeof v === "string" && /^\S+@\S+\.\S+$/.test(v)),
+        if (field.type === "email") {
+          schema = schema.refine(
+            (value) =>
+              empty(value) ||
+              (typeof value === "string" &&
+                /^\S+@\S+\.\S+$/.test(value)),
             "Enter a valid e-mail address"
           );
         }
 
-        if (f.type === "color") {
-          s = s.refine(
-            (v) =>
-              empty(v) ||
-              (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)),
+        if (field.type === "color") {
+          schema = schema.refine(
+            (value) =>
+              empty(value) ||
+              (typeof value === "string" &&
+                /^#[0-9a-f]{6}$/i.test(value)),
             "Use a hex colour like #0f766e"
           );
         }
 
-        if (f.type === "password") {
-          s = s.refine(
-            (v) =>
-              empty(v) ||
-              (typeof v === "string" && v.length >= 8),
+        if (field.type === "password") {
+          schema = schema.refine(
+            (value) =>
+              empty(value) ||
+              (typeof value === "string" && value.length >= 8),
             "Use at least 8 characters"
           );
         }
 
-        return [f.name, s];
+        return [field.name, schema];
       })
     )
   );
@@ -1134,10 +1142,7 @@ export function FormPage({
   const toast = useToast();
   const edit = mode === "edit";
 
-  const schema = useMemo(
-    () => schemaFor(m, edit),
-    [m, edit]
-  );
+  const schema = useMemo(() => schemaFor(m, edit), [m, edit]);
 
   const {
     control,
@@ -1149,14 +1154,13 @@ export function FormPage({
     defaultValues: {},
   });
 
-  // Cancel button behaviour.
-  const close = () => {
+  const close = useCallback(() => {
     if (onCancel) {
       onCancel();
     } else {
       nav("/dashboard");
     }
-  };
+  }, [onCancel, nav]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1166,9 +1170,6 @@ export function FormPage({
       return;
     }
 
-    // When Edit is clicked in the table, use the complete row already
-    // loaded by ListPage. This avoids losing fields if the GET endpoint
-    // returns a different response shape from the list endpoint.
     const applyRecord = (rawRecord: any) => {
       const record =
         rawRecord?.data?.record ??
@@ -1177,12 +1178,14 @@ export function FormPage({
         rawRecord?.record ??
         rawRecord;
 
-      if (!record || typeof record !== "object" || Array.isArray(record)) {
+      if (
+        !record ||
+        typeof record !== "object" ||
+        Array.isArray(record)
+      ) {
         throw new Error("The selected record data is invalid.");
       }
 
-      // Build values from the module field definitions so every input
-      // receives a controlled value, including files and dropdowns.
       const values = Object.fromEntries(
         m.fields.map((field) => {
           const value = record[field.name];
@@ -1229,7 +1232,10 @@ export function FormPage({
     if (!id) {
       toast("Record ID is missing.", "err");
       close();
-      return;
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     api
@@ -1254,33 +1260,36 @@ export function FormPage({
     return () => {
       cancelled = true;
     };
-  }, [edit, id, m.key, m.fields, initialRecord, reset]);
+  }, [edit, id, m.key, m.fields, initialRecord, reset, toast, close]);
 
   useEffect(() => {
     if (!onCancel) return;
 
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
         onCancel();
       }
     };
 
-    window.addEventListener("keydown", k);
+    window.addEventListener("keydown", handleKey);
 
-    return () =>
-      window.removeEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", handleKey);
   }, [onCancel]);
 
-  const submit = async (d: any) => {
+  const submit = async (values: any) => {
     try {
-      const payload = { ...d };
+      const payload = { ...values };
 
       if (edit && !payload.password) {
         delete payload.password;
       }
 
       if (edit) {
-        await api.update(m.key, id!, payload);
+        if (!id) {
+          throw new Error("Record ID is missing.");
+        }
+
+        await api.update(m.key, id, payload);
       } else {
         await api.create(m.key, payload);
       }
@@ -1298,8 +1307,11 @@ export function FormPage({
       } else {
         nav(`/${m.path}`);
       }
-    } catch (e: any) {
-      toast(e.message, "err");
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Unable to save record.",
+        "err"
+      );
     }
   };
 
@@ -1316,54 +1328,54 @@ export function FormPage({
       </h2>
 
       <div className="fgrid">
-        {m.fields.map((f: Field) => (
+        {m.fields.map((field: Field) => (
           <div
-            key={f.name}
+            key={field.name}
             className={
               "fld" +
-              (f.full ||
-              f.type === "rich" ||
-              f.type === "matrix"
+              (field.full ||
+              field.type === "rich" ||
+              field.type === "matrix"
                 ? " full"
                 : "")
             }
           >
-            <label htmlFor={"f-" + f.name}>
-              {f.label}
+            <label htmlFor={"f-" + field.name}>
+              {field.label}
 
-              {f.required &&
-                !(edit && f.type === "password") && (
-                  <i aria-hidden> *</i>
+              {field.required &&
+                !(edit && field.type === "password") && (
+                  <i aria-hidden="true"> *</i>
                 )}
             </label>
 
             <div>
               <Controller
-                name={f.name}
+                name={field.name}
                 control={control}
-                render={({ field }) => (
+                render={({ field: controllerField }) => (
                   <FieldInput
-                    f={f}
-                    value={field.value}
+                    f={field}
+                    value={controllerField.value}
                     onChange={(value) =>
-                      field.onChange(
-                        f.type === "number" && value !== ""
+                      controllerField.onChange(
+                        field.type === "number" && value !== ""
                           ? Number(value)
                           : value
                       )
                     }
-                    invalid={!!errors[f.name]}
+                    invalid={!!errors[field.name]}
                   />
                 )}
               />
 
-              {errors[f.name] && (
+              {errors[field.name] && (
                 <p className="err small" role="alert">
-                  {String(errors[f.name]?.message)}
+                  {String(errors[field.name]?.message)}
                 </p>
               )}
 
-              {edit && f.type === "password" && (
+              {edit && field.type === "password" && (
                 <p className="muted small">
                   Leave blank to keep the current password.
                 </p>
@@ -1378,11 +1390,13 @@ export function FormPage({
           type="button"
           className="btn"
           onClick={close}
+          disabled={isSubmitting}
         >
           Cancel
         </button>
 
         <button
+          type="submit"
           className="btn primary"
           disabled={isSubmitting}
         >
@@ -1393,11 +1407,7 @@ export function FormPage({
   );
 
   return onDone ? (
-    <div
-      className="overlay"
-      role="dialog"
-      aria-modal
-    >
+    <div className="overlay" role="dialog" aria-modal="true">
       {formEl}
     </div>
   ) : (
@@ -1412,7 +1422,6 @@ export function FormPage({
               : "Create"
         }
       />
-
       {formEl}
     </>
   );
@@ -1431,60 +1440,82 @@ export function ViewPage({ m }: { m: Module }) {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
-    setR(null);
+    const loadRecord = async () => {
+      setLoading(true);
+      setError("");
+      setR(null);
 
-    if (!id) {
-      setError("Record ID is missing.");
-      setLoading(false);
-      return;
-    }
+      if (!id) {
+        setError("Record ID is missing.");
+        setLoading(false);
+        return;
+      }
 
-    api
-      .get(m.key, id)
-      .then((record) => {
-        if (!cancelled) setR(record);
-      })
-      .catch((e) => {
+      try {
+        const record = await api.get(m.key, id);
+
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Record not found.");
-          toast(e instanceof Error ? e.message : "Record not found.", "err");
+          setR(record);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Record not found.";
+
+        if (!cancelled) {
+          setError(message);
+          toast(message, "err");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadRecord();
 
     return () => {
       cancelled = true;
     };
   }, [m.key, id, toast]);
 
-  const show = (f: Field, v: any) =>
-    f.type === "file" ? (
-      <Thumb src={v} label={f.label} />
-    ) : f.type === "rich" ? (
-      <div
-        dangerouslySetInnerHTML={{
-          __html: sanitize(v),
-        }}
-      />
-    ) : f.type === "password" ? (
-      "••••••••"
-    ) : f.type === "checkbox" ? (
-      v ? "Yes" : "No"
-    ) : f.type === "multiselect" ? (
-      (v || []).join(", ")
-    ) : f.type === "matrix" ? (
-      (f.rows || []).map(([k, l]) => (
-        <div key={k}>
-          {l}: {v?.[k] || "—"}
+  const show = (field: Field, value: any) => {
+    if (field.type === "file") {
+      return <Thumb src={value} label={field.label} />;
+    }
+
+    if (field.type === "rich") {
+      return (
+        <div
+          dangerouslySetInnerHTML={{
+            __html: sanitize(value),
+          }}
+        />
+      );
+    }
+
+    if (field.type === "password") {
+      return "••••••••";
+    }
+
+    if (field.type === "checkbox") {
+      return value ? "Yes" : "No";
+    }
+
+    if (field.type === "multiselect") {
+      return Array.isArray(value) ? value.join(", ") : "—";
+    }
+
+    if (field.type === "matrix") {
+      return (field.rows || []).map(([key, label]) => (
+        <div key={key}>
+          {label}: {value?.[key] || "—"}
         </div>
-      ))
-    ) : (
-      v ?? "—"
-    );
+      ));
+    }
+
+    return value ?? "—";
+  };
 
   return (
     <>
@@ -1495,10 +1526,7 @@ export function ViewPage({ m }: { m: Module }) {
           <h2>{m.title} details</h2>
 
           {m.actions.includes("edit") && r && (
-            <Link
-              className="btn"
-              to={`/${m.path}?edit=${r.id}`}
-            >
+            <Link className="btn" to={`/${m.path}?edit=${r.id}`}>
               <Pencil size={14} />
               Edit
             </Link>
@@ -1508,15 +1536,17 @@ export function ViewPage({ m }: { m: Module }) {
         {loading ? (
           <p className="muted">Loading…</p>
         ) : error ? (
-          <p className="err" role="alert">{error}</p>
+          <p className="err" role="alert">
+            {error}
+          </p>
         ) : !r ? (
           <p className="muted">Record not found.</p>
         ) : (
           <dl className="dl">
-            {m.fields.map((f) => (
-              <div key={f.name}>
-                <dt>{f.label}</dt>
-                <dd>{show(f, r[f.name])}</dd>
+            {m.fields.map((field) => (
+              <div key={field.name}>
+                <dt>{field.label}</dt>
+                <dd>{show(field, r[field.name])}</dd>
               </div>
             ))}
           </dl>

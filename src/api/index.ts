@@ -49,13 +49,16 @@ const DATA_PREFIX = "hdp:data:";
 const wait = (ms = 150) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const createId = () => {
+const createId = (): string => {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return crypto.randomUUID();
   }
 
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
+
+const normalizeId = (id: unknown): string =>
+  String(id ?? "").trim();
 
 // ------------------------------------------------------
 // SESSION MANAGEMENT
@@ -239,31 +242,6 @@ const getSeedRows = (moduleKey: string): Row[] => {
   return Array.isArray(value) ? (value as Row[]) : [];
 };
 
-const load = (moduleKey: string): Row[] => {
-  try {
-    const raw = localStorage.getItem(`${DATA_PREFIX}${moduleKey}`);
-
-    if (raw === null) {
-      return getSeedRows(moduleKey);
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-
-    if (!Array.isArray(parsed)) {
-      console.warn(
-        `Invalid local data for "${moduleKey}". Using seed data.`,
-      );
-
-      return getSeedRows(moduleKey);
-    }
-
-    return parsed as Row[];
-  } catch (error) {
-    console.error(`Could not load "${moduleKey}" data:`, error);
-    return getSeedRows(moduleKey);
-  }
-};
-
 const persist = (moduleKey: string, rows: Row[]): void => {
   try {
     localStorage.setItem(
@@ -273,6 +251,63 @@ const persist = (moduleKey: string, rows: Row[]): void => {
   } catch {
     throw new Error(
       "Could not save data. Browser storage may be full.",
+    );
+  }
+};
+
+// Give every record a unique, persistent ID.
+const load = (moduleKey: string): Row[] => {
+  const storageKey = `${DATA_PREFIX}${moduleKey}`;
+
+  try {
+    const raw = localStorage.getItem(storageKey);
+
+    const rows: Row[] =
+      raw === null
+        ? getSeedRows(moduleKey)
+        : JSON.parse(raw);
+
+    if (!Array.isArray(rows)) {
+      throw new Error("Stored data is not a valid array.");
+    }
+
+    const usedIds = new Set<string>();
+    let changed = false;
+
+    const normalizedRows = rows.map((row) => {
+      const existingId = normalizeId(row?.id);
+
+      if (!existingId || usedIds.has(existingId)) {
+        let newId = createId();
+
+        while (usedIds.has(newId)) {
+          newId = createId();
+        }
+
+        usedIds.add(newId);
+        changed = true;
+
+        return {
+          ...row,
+          id: newId,
+        } as Row;
+      }
+
+      usedIds.add(existingId);
+      return row;
+    });
+
+    if (changed || raw === null) {
+      persist(moduleKey, normalizedRows);
+    }
+
+    return normalizedRows;
+  } catch (error) {
+    console.error(`Could not load "${moduleKey}" data:`, error);
+
+    // Do not silently overwrite existing stored data.
+    throw new Error(
+      `Unable to load ${moduleKey} data. Please refresh and try again.`,
     );
   }
 };
@@ -316,9 +351,7 @@ const UNIQUE_RULES: Record<string, string[][]> = {
   stores: [["storeName", "country"]],
   notifications: [["title", "dateFrom", "dateTo"]],
   messages: [["title", "brandCategory", "startDate", "endDate"]],
-  planograms: [
-    ["brandCategory", "country", "planogramType"],
-  ],
+  planograms: [["brandCategory", "country", "planogramType"]],
 };
 
 const normalizeValue = (value: unknown): string => {
@@ -340,11 +373,8 @@ const validateUniqueRecord = (
 
   const module = byKey(moduleKey);
 
-  // Find the existing record being edited.
   const currentRecord = ignoreId
-    ? rows.find(
-        (row) => String(row.id) === String(ignoreId),
-      )
+    ? rows.find((row) => normalizeId(row.id) === normalizeId(ignoreId))
     : undefined;
 
   for (const fields of rules) {
@@ -352,10 +382,8 @@ const validateUniqueRecord = (
       normalizeValue(data[field]),
     );
 
-    // Skip empty values.
     if (values.some((value) => !value)) continue;
 
-    // Allow unchanged unique values on the current record.
     if (
       currentRecord &&
       fields.every(
@@ -366,12 +394,10 @@ const validateUniqueRecord = (
       continue;
     }
 
-    // Search for the same value in other records.
     const duplicate = rows.find((row) => {
-      // Never compare the record currently being edited.
       if (
         ignoreId &&
-        String(row.id) === String(ignoreId)
+        normalizeId(row.id) === normalizeId(ignoreId)
       ) {
         return false;
       }
@@ -385,9 +411,8 @@ const validateUniqueRecord = (
     if (duplicate) {
       const labels = fields.map(
         (field) =>
-          module.fields.find(
-            (item) => item.name === field,
-          )?.label || field,
+          module.fields.find((item) => item.name === field)?.label ||
+          field,
       );
 
       throw new Error(
@@ -410,7 +435,6 @@ const localApi = {
 
     let rows = load(moduleKey);
 
-    // Search
     const search = query.q?.trim().toLowerCase();
 
     if (search) {
@@ -429,7 +453,6 @@ const localApi = {
       );
     }
 
-    // Filters
     if (query.filter) {
       Object.entries(query.filter).forEach(([key, value]) => {
         if (!value) return;
@@ -443,7 +466,6 @@ const localApi = {
     const total = rows.length;
     const page = Math.max(1, query.page || 1);
     const size = Math.max(1, query.size || 10);
-
     const start = (page - 1) * size;
 
     return {
@@ -460,8 +482,14 @@ const localApi = {
   async get(moduleKey: string, id: string): Promise<Row> {
     await wait();
 
+    const targetId = normalizeId(id);
+
+    if (!targetId) {
+      throw new Error("Invalid record ID.");
+    }
+
     const row = load(moduleKey).find(
-      (item) => String(item.id) === String(id),
+      (item) => normalizeId(item.id) === targetId,
     );
 
     if (!row) {
@@ -479,7 +507,6 @@ const localApi = {
 
     const rows = load(moduleKey);
 
-    // Prevent duplicate records before saving.
     validateUniqueRecord(moduleKey, data, rows);
 
     const prepared = prepareRecord(moduleKey, data);
@@ -502,11 +529,16 @@ const localApi = {
   ): Promise<Row> {
     await wait();
 
+    const targetId = normalizeId(id);
+
+    if (!targetId) {
+      throw new Error("Invalid record ID.");
+    }
+
     const rows = load(moduleKey);
 
-    // Find the existing record using its ID.
     const index = rows.findIndex(
-      (row) => String(row.id) === String(id),
+      (row) => normalizeId(row.id) === targetId,
     );
 
     if (index === -1) {
@@ -515,19 +547,17 @@ const localApi = {
 
     const existingRecord = rows[index];
 
-    // Merge existing data with edited form data.
     const mergedData = {
       ...existingRecord,
       ...data,
       id: existingRecord.id,
     };
 
-    // Validate duplicates while ignoring the current record.
     validateUniqueRecord(
       moduleKey,
       mergedData,
       rows,
-      String(existingRecord.id),
+      targetId,
     );
 
     const updated = prepareRecord(moduleKey, mergedData);
@@ -545,17 +575,53 @@ const localApi = {
     return row;
   },
 
+  // Delete exactly one selected record.
   async remove(moduleKey: string, id: string): Promise<void> {
     await wait();
 
+    const targetId = normalizeId(id);
+
+    if (!targetId) {
+      throw new Error("Invalid record ID. Cannot delete this record.");
+    }
+
     const rows = load(moduleKey);
 
+    const matchingIndexes = rows
+      .map((row, index) => ({
+        id: normalizeId(row.id),
+        index,
+      }))
+      .filter((item) => item.id === targetId);
+
+    if (matchingIndexes.length === 0) {
+      throw new Error("Record not found. No data was deleted.");
+    }
+
+    if (matchingIndexes.length !== 1) {
+      throw new Error(
+        "This record has a duplicate ID. No data was deleted.",
+      );
+    }
+
+    const selectedIndex = matchingIndexes[0].index;
+
     const nextRows = rows.filter(
-      (row) => String(row.id) !== String(id),
+      (_, index) => index !== selectedIndex,
     );
 
-    if (nextRows.length === rows.length) {
-      throw new Error("Record not found.");
+    // Safety check: never remove every record when multiple
+    // records existed before this delete operation.
+    if (rows.length > 1 && nextRows.length === 0) {
+      throw new Error(
+        "Delete cancelled. The operation would remove all records.",
+      );
+    }
+
+    if (nextRows.length !== rows.length - 1) {
+      throw new Error(
+        "Delete failed. The record list was not changed.",
+      );
     }
 
     persist(moduleKey, nextRows);
@@ -666,10 +732,7 @@ const remoteAuth = {
       "/auth/login",
       {
         method: "POST",
-        body: JSON.stringify({
-          email,
-          password,
-        }),
+        body: JSON.stringify({ email, password }),
       },
       {
         auth: false,
@@ -705,10 +768,7 @@ const remoteAuth = {
 
   async logout(): Promise<void> {
     try {
-      await http<void>(
-        "/auth/logout",
-        { method: "POST" },
-      );
+      await http<void>("/auth/logout", { method: "POST" });
     } finally {
       writeSession(null);
     }
@@ -718,9 +778,6 @@ const remoteAuth = {
 // ------------------------------------------------------
 // DEMO AUTHENTICATION
 // ------------------------------------------------------
-
-// Demo-only login. These credentials are not secure.
-// Replace this with real backend authentication before production.
 
 const localAuth = {
   async login(email: string, password: string): Promise<Session> {

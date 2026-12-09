@@ -622,15 +622,15 @@ function Cell({
   }
 
   if (c.type === "html") {
-    return (
-      <div
-        className="clip"
-        dangerouslySetInnerHTML={{
-          __html: sanitize(value),
-        }}
-      />
-    );
-  }
+  return (
+    <div
+      className="cell-html"
+      dangerouslySetInnerHTML={{
+        __html: sanitize(value),
+      }}
+    />
+  );
+}
 
   return <>{value ?? "—"}</>;
 }

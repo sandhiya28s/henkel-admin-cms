@@ -1547,3 +1547,28 @@ textarea:focus-visible,
     transition-duration: .01ms !important;
   }
 }
+/* Notification and HTML table content */
+.cell-html {
+  display: block;
+  width: 100%;
+  max-height: none;
+  height: auto;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.cell-html ul,
+.cell-html ol {
+  padding-left: 22px;
+  margin: 6px 0;
+}
+
+.cell-html li {
+  margin-bottom: 4px;
+}
+
+.tbl td {
+  vertical-align: top;
+}
